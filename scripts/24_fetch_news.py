@@ -96,7 +96,7 @@ def fetch_latimes_news():
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36'
     }
     try:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, timeout=25)
         response.raise_for_status()
     except requests.exceptions.RequestException as e:
         print(f"Error fetching the URL: {e}")
@@ -148,7 +148,7 @@ def fetch_dodgers_nation_news():
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36'
     }
     try:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, timeout=25)
         response.raise_for_status()
     except requests.exceptions.RequestException as e:
         print(f"Error fetching the URL: {e}")
@@ -188,7 +188,7 @@ def fetch_mlb_news():
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36'
     }
     try:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, timeout=25)
         response.raise_for_status()
     except requests.exceptions.RequestException as e:
         print(f"Error fetching the URL: {e}")
@@ -235,7 +235,7 @@ def fetch_athletic_katie_woo_news():
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.114 Safari/537.36'
     }
     try:
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, timeout=25)
         response.raise_for_status()
     except requests.exceptions.RequestException as e:
         print(f"Error fetching the URL: {e}")
@@ -353,13 +353,18 @@ if __name__ == '__main__':
     if katie_woo_news:
         articles.append(katie_woo_news)
 
+    articles = [a for a in articles if a.get("title") and a.get("url")]
     if not articles:
-        logging.info("No articles found.")
-        exit()
+        raise SystemExit("No usable articles found")
 
     # Save JSON by default so the homepage ticker stays fresh on every run
     if not args.no_save:
-        save_news_to_json(articles)
+        path = save_news_to_json(articles)
+        if is_github_actions and not args.post_tweet:
+            s3_resource.Bucket(s3_bucket_name).upload_file(
+                path, "dodgers/data/news/latest_news.json",
+                ExtraArgs={"ContentType": "application/json"},
+            )
 
     # Tweet posting is rate-limited separately (once/day during prime hours)
     if args.post_tweet:

@@ -1,5 +1,5 @@
 import os
-import sys
+from io import BytesIO
 import requests
 import pandas as pd
 import logging
@@ -151,8 +151,7 @@ def fetch_transactions():
             continue
 
     if not new_transactions_list:
-        logging.info("No new transactions found in the last 4 months. Exiting transaction fetch.")
-        return
+        raise RuntimeError("No transaction tables available")
 
     # Combine all newly fetched dataframes
     new_df = pd.concat(new_transactions_list, ignore_index=True)
@@ -175,11 +174,16 @@ def fetch_transactions():
     new_df['players'] = new_df['transaction'].apply(extract_names)
 
     # Load archive
-    archive_df = pd.DataFrame()
-    if os.path.exists(transactions_archive_json_file):
-        archive_df = pd.read_json(transactions_archive_json_file)
-        if not archive_df.empty:
-            archive_df['date'] = pd.to_datetime(archive_df['date'])
+    # Actions starts with an empty checkout because the archive is gitignored.
+    if is_github_actions:
+        archive = s3.Object(s3_bucket, s3_key_transactions_archive_json).get()
+        archive_df = pd.read_json(BytesIO(archive["Body"].read()))
+    else:
+        archive_df = pd.DataFrame()
+        if os.path.exists(transactions_archive_json_file):
+            archive_df = pd.read_json(transactions_archive_json_file)
+    if not archive_df.empty:
+        archive_df['date'] = pd.to_datetime(archive_df['date'])
 
     # Combine, de-duplicate, and sort
     combined_df = pd.concat([archive_df, new_df], ignore_index=True)
@@ -191,7 +195,7 @@ def fetch_transactions():
     with open(transactions_archive_json_file, 'w', encoding='utf-8') as f:
         combined_df.to_json(f, indent=2, orient="records", force_ascii=False)
     logging.info(f"Full transaction archive saved to {transactions_archive_json_file}")
-    s3.Bucket(s3_bucket).upload_file(transactions_archive_json_file, s3_key_transactions_archive_json)
+    s3.Bucket(s3_bucket).upload_file(transactions_archive_json_file, s3_key_transactions_archive_json, ExtraArgs={"ContentType": "application/json"})
 
     # Save current view (top 100)
     current_df = combined_df.head(100)
@@ -203,14 +207,15 @@ def fetch_transactions():
     logging.info(f"Top 100 transactions copied to {jekyll_data_dir}")
 
     s3.Bucket(s3_bucket).upload_file(transactions_csv_file, s3_key_transactions_csv)
-    s3.Bucket(s3_bucket).upload_file(transactions_json_file, s3_key_transactions_json)
+    s3.Bucket(s3_bucket).upload_file(transactions_json_file, s3_key_transactions_json, ExtraArgs={"ContentType": "application/json"})
     logging.info("Current transactions data written and uploaded to S3.")
 
 def main():
     os.makedirs(output_dir, exist_ok=True)
     os.makedirs(jekyll_data_dir, exist_ok=True)
     url = "https://www.mlb.com/dodgers/roster/40-man"
-    response = requests.get(url)
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
     soup = BeautifulSoup(response.text, 'html.parser')
     tables = soup.find_all('table', class_='roster__table')
 
@@ -231,6 +236,8 @@ def main():
                 player['slug'] = sluggify(name)
             all_players.append(player)
 
+    if not any(player.get("name") for player in all_players):
+        raise RuntimeError("No roster players found")
     df = pd.DataFrame(all_players)
     df.to_csv(csv_file, index=False)
     with open(json_file, 'w', encoding='utf-8') as f:
@@ -242,7 +249,7 @@ def main():
 
     # Upload to S3
     s3.Bucket(s3_bucket).upload_file(csv_file, s3_key_csv)
-    s3.Bucket(s3_bucket).upload_file(json_file, s3_key_json)
+    s3.Bucket(s3_bucket).upload_file(json_file, s3_key_json, ExtraArgs={"ContentType": "application/json"})
     logging.info("Roster data written and uploaded to S3.")
 
     fetch_transactions()

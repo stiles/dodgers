@@ -1,0 +1,28 @@
+name: Offseason team feeds
+on:
+  schedule:
+    - cron: '35 0,15,18,21 * 1,2,11,12 *'
+  workflow_dispatch:
+
+concurrency: dodgers-data-publisher
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-west-1
+      - run: python -m pip install requests pandas beautifulsoup4 boto3 lxml python-dateutil tweepy pytz
+        id: setup
+      - run: python scripts/19_fetch_roster.py
+      - run: python scripts/24_fetch_news.py
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+      - run: python scripts/99_publish_manifest.py --team-only
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

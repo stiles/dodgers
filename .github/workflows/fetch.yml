@@ -17,6 +17,7 @@ on:
           - 'postseason'
           - 'offseason'
 
+concurrency: dodgers-data-publisher
 jobs:
   update_and_deploy:
     runs-on: ubuntu-latest

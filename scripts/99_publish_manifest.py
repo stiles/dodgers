@@ -3,6 +3,7 @@
 Generate and publish the data manifest.
 This script reads metadata from existing outputs and consolidates into manifest.json.
 """
+import argparse
 import os
 import json
 import boto3
@@ -25,7 +26,15 @@ def get_pacific_time():
     pacific = pytz.timezone('US/Pacific')
     return datetime.now(pacific).isoformat()
 
-def build_manifest():
+TEAM_FEEDS = {
+    "roster_current": ("roster/dodgers_roster_current.json", "Dodgers 40-man roster", "mlb.com"),
+    "transactions_current": ("roster/dodgers_transactions_current.json", "Latest 100 roster moves", "mlb.com"),
+    "transactions_archive": ("roster/dodgers_transactions_archive.json", "Archived roster moves", "mlb.com"),
+    "latest_news": ("news/latest_news.json", "Latest Dodgers headlines", "multiple"),
+}
+
+
+def build_manifest(s3, team_only=False):
     """Build the manifest structure."""
     # Use real MLB API-based phase detection
     phase, postseason_active, season_year = detect_season_phase()
@@ -292,22 +301,34 @@ def build_manifest():
         }
     ]
     
+    if team_only:
+        previous = s3.Object(S3_BUCKET, S3_KEY).get()
+        manifest = {**json.load(previous["Body"]), **{k: v for k, v in manifest.items() if k != "datasets"}}
+        datasets = manifest["datasets"]
+        datasets = [item for item in datasets if item["id"] not in TEAM_FEEDS]
+
+    for feed_id, (path, description, source) in TEAM_FEEDS.items():
+        key = f"dodgers/data/{path}"
+        updated = s3.Object(S3_BUCKET, key).last_modified
+        datasets.append({
+            "id": feed_id,
+            "version": "v1",
+            "url": f"https://{S3_BUCKET}/{key}",
+            "content_type": "application/json",
+            "last_updated": updated.isoformat(),
+            "description": description,
+            "cadence": "four_times_daily",
+            "source": source,
+        })
     manifest["datasets"] = datasets
     return manifest
 
 def main():
     """Generate and publish manifest."""
     logging.info("Generating manifest...")
-    manifest = build_manifest()
-    
-    # Write locally
-    os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
-    with open(OUTPUT_FILE, 'w') as f:
-        json.dump(manifest, f, indent=2)
-    logging.info(f"✅ Manifest written to {OUTPUT_FILE}")
-    logging.info(f"   Season: {manifest['season']}, Phase: {manifest['phase']}, Postseason active: {manifest['postseason_active']}")
-    logging.info(f"   Datasets: {len(manifest['datasets'])}")
-    
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--team-only", action="store_true")
+    args = parser.parse_args()
     # Upload to S3
     is_github_actions = os.getenv('GITHUB_ACTIONS') == 'true'
     if is_github_actions:
@@ -320,6 +341,16 @@ def main():
         session = boto3.Session(profile_name="haekeo", region_name="us-west-1")
     
     s3 = session.resource('s3')
+    manifest = build_manifest(s3, args.team_only)
+
+    # Write locally
+    os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
+    with open(OUTPUT_FILE, 'w') as f:
+        json.dump(manifest, f, indent=2)
+    logging.info(f"✅ Manifest written to {OUTPUT_FILE}")
+    logging.info(f"   Season: {manifest['season']}, Phase: {manifest['phase']}, Postseason active: {manifest['postseason_active']}")
+    logging.info(f"   Datasets: {len(manifest['datasets'])}")
+
     s3.Bucket(S3_BUCKET).upload_file(
         OUTPUT_FILE, 
         S3_KEY, 
