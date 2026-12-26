@@ -7,6 +7,8 @@ is_final flag can go stale if a game is captured before MLB marks it final.
 The MLB schedule is the source for which games count.
 """
 
+from datetime import datetime
+
 import pandas as pd
 import requests
 
@@ -40,6 +42,18 @@ def get_completed_regular_season_pks(season: int) -> set:
                 continue
             pks.add(int(game["gamePk"]))
     return pks
+
+
+def get_latest_season() -> int:
+    """Most recent season with a completed Dodgers regular season game.
+
+    The calendar year has no games from Jan. 1 until opening day, which a
+    work stoppage can push back.
+    """
+    season = datetime.now().year
+    while not get_completed_regular_season_pks(season):
+        season -= 1
+    return season
 
 
 def filter_regular_season(boxes_df: pd.DataFrame, season: int) -> pd.DataFrame:

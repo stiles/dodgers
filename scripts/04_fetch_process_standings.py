@@ -21,7 +21,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 BUCKET = "stilesdata.com"
 BOXES_KEY_JSON = "dodgers/data/standings/dodgers_boxscores.json"
 LOCAL_BOXES_JSON = os.path.join("data", "standings", "dodgers_boxscores.json")
-HISTORIC_ARCHIVE = "https://stilesdata.com/dodgers/data/standings/archive/dodgers_standings_1958_2025.parquet"
+HISTORIC_ARCHIVE = "https://stilesdata.com/dodgers/data/standings/archive/dodgers_standings_1958_2026.parquet"
 
 output_dir = "data/standings"
 year = datetime.now().year  # Keep as int to match historical data
@@ -390,7 +390,7 @@ def main():
         else:
             logging.warning("Could not fetch NL West standings, gb will be 0")
         
-        # Load historical archive (1958-2025)
+        # Load historical archive (1958-2026)
         logging.info("Loading historical standings archive")
         try:
             historic_df = pd.read_parquet(HISTORIC_ARCHIVE)
@@ -420,6 +420,9 @@ def main():
         # Ensure year is int in both dataframes
         standings_current["year"] = standings_current["year"].astype(int)
         historic_df["year"] = historic_df["year"].astype(int)
+
+        # The archive may already hold the season being built
+        historic_df = historic_df[historic_df["year"] != year]
         
         # Combine current season with historical
         logging.info("Combining current season with historical data")

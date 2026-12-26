@@ -18,6 +18,8 @@ import re
 from typing import Optional
 import json # Added for JSON operations
 
+from regular_season import get_latest_season
+
 HEADERS = {
     'sec-ch-ua-platform': '"macOS"',
     'Referer': 'https://www.mlb.com/',
@@ -53,7 +55,7 @@ else:
 
 s3_resource = session.resource("s3")
 
-CURRENT_YEAR = datetime.now().year
+CURRENT_YEAR = get_latest_season()
 
 # runs, stolen bases, homeruns, strikeouts, walks, ERA
 HITTING_STATS = ['runs', 'stolenBases', 'homeRuns', 'battingAverage', 'onBasePlusSlugging', 'sluggingPercentage', 'onBasePercentage', 'doubles']

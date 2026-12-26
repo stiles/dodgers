@@ -100,6 +100,9 @@ def main():
     # Ensure year is stored as string to match historical archive
     season_df["year"] = season_df["year"].astype(str)
 
+    # The archive stores dates as timestamps; the standings JSON has strings
+    season_df["game_date"] = pd.to_datetime(season_df["game_date"])
+
     # Load existing archive
     archive_end = year_to_add - 1
     archive_url = resolve_archive_url(archive_end)

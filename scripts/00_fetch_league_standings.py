@@ -16,6 +16,8 @@ import json
 from typing import List, Dict, Any, Optional
 import pytz
 
+from regular_season import get_latest_season
+
 HEADERS = {
     'sec-ch-ua-platform': '"macOS"',
     'Referer': 'https://www.mlb.com/',
@@ -36,7 +38,7 @@ aws_secret_key = os.environ.get("AWS_SECRET_ACCESS_KEY")
 aws_region = "us-west-1"
 s3_bucket_name = "stilesdata.com"
 
-CURRENT_YEAR = datetime.now().year
+CURRENT_YEAR = get_latest_season()
 
 def get_s3_resource():
     """Create an S3 resource only when publishing is requested."""

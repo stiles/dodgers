@@ -1,0 +1,33 @@
+name: archive season standings
+
+# Adds a completed season to the historical standings archive. Run once after
+# the regular season and before the next one starts, then update HISTORIC_ARCHIVE
+# in scripts/04_fetch_process_standings.py.
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: 'Completed season to archive'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: dodgers-data-publisher
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-west-1
+      - run: python -m pip install pandas boto3 pyarrow
+      - run: python scripts/add_season_to_archive.py --year "$SEASON"
+        env:
+          SEASON: ${{ inputs.year }}

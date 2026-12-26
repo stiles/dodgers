@@ -125,11 +125,9 @@ def compute_games_up_back_from_live(live_df: pd.DataFrame, team_name: str) -> Un
         return None
 
 # URLs for data
-standings_live_url = f"https://stilesdata.com/dodgers/data/standings/all_teams_standings_metrics_{datetime.now().year}.json"
 standings_url = "https://stilesdata.com/dodgers/data/standings/dodgers_standings_1958_present.parquet"
 batting_url = "https://stilesdata.com/dodgers/data/batting/dodgers_team_batting_1958_present.parquet"
 pitching_url = 'https://stilesdata.com/dodgers/data/pitching/dodgers_pitching_totals_current.parquet'
-fielding_url = f"https://statsapi.mlb.com/api/v1/teams/119/stats?stats=season&group=fielding&season={datetime.now().year}"
 # pitching_ranks_url = 'https://stilesdata.com/dodgers/data/pitching/dodgers_pitching_ranks_current.parquet' # Removed
 # batting_ranks_url = 'https://stilesdata.com/dodgers/data/batting/dodgers_team_batting_ranks_1958_present.parquet' # Removed
 
@@ -167,9 +165,15 @@ mlb_teams = {
 }
 
 # Load the data
-now = pd.to_datetime("now")
-year = now.strftime("%Y")  # current year
-last_year = (now - pd.DateOffset(years=1)).strftime("%Y")  # subtract one year
+standings_all = read_parquet_s3(standings_url, sort_by='game_date')
+
+# Latest season with games, which trails the calendar year until opening day
+current_season = int(standings_all['year'].max())
+year = str(current_season)
+last_year = str(current_season - 1)
+
+standings_live_url = f"https://stilesdata.com/dodgers/data/standings/all_teams_standings_metrics_{year}.json"
+fielding_url = f"https://statsapi.mlb.com/api/v1/teams/119/stats?stats=season&group=fielding&season={year}"
 
 # Load league ranks data from JSON
 league_ranks_data = {}
@@ -185,13 +189,13 @@ except json.JSONDecodeError:
 
 
 # Standings
-standings = read_parquet_s3(standings_url, sort_by='game_date').query(f"year == {year}")
+standings = standings_all.query(f"year == {year}").copy()
 # Remove "-wo" suffix if present (walkoff wins/losses)
 standings['result'] = standings['result'].str.replace('-wo', '', regex=False)
 standings['opp_name'] = standings['opp'].map(mlb_teams)
 # Create result_clean column
 standings['result_clean'] = standings['result'].map({'W': 'win', 'L': 'loss', 'T': 'tie'})
-standings_past = read_parquet_s3(standings_url, sort_by='game_date').query(f"year == {last_year}")
+standings_past = standings_all.query(f"year == {last_year}").copy()
 # Get most recent game (standings is sorted by game_date descending, so first row is latest)
 standings_now = standings.iloc[[0]].copy() if not standings.empty else pd.DataFrame()
 # Prefer local _data standings file (same one the site tables use); fallback to remote
@@ -685,7 +689,6 @@ def load_postseason_series():
     Offseason runs don't fetch postseason data and data/ isn't committed,
     so the local file only exists during the postseason phase.
     """
-    year = datetime.now().year
     postseason_file = f"data/postseason/dodgers_postseason_series_{year}.json"
     if os.path.exists(postseason_file):
         with open(postseason_file, 'r') as f:
@@ -801,7 +804,7 @@ def generate_summary(
     update_date_str, standings_live_lad=None
 ):
     """Generates a narrative summary of the team's current status using live data."""
-    current_year = datetime.now().year
+    current_year = current_season
     
     # Use existing standings data if provided, otherwise fall back to API call
     if standings_live_lad is not None and not standings_live_lad.empty:
@@ -1031,7 +1034,7 @@ def generate_summary(
             summary_parts.append(postseason_text)
         
         if season_over:
-            summary_parts.append("See you next spring!")
+            summary_parts.append("See you next spring (we hope)!")
         else:
             if last_game_summary_fragment:
                 # Keep the period from last game fragment (it's a complete sentence now)

@@ -3,9 +3,9 @@
 Season phase detector for LA Dodgers
 
 Queries MLB StatsAPI to determine the current season phase:
-- regular_season: LAD has upcoming/active regular season games
+- regular_season: LAD has started its season and has upcoming/active games
 - postseason: LAD has upcoming/active postseason games
-- offseason: No upcoming games for LAD
+- offseason: No upcoming games for LAD, or the season has not started
 
 This replaces the simple date-based heuristic with real schedule data.
 """
@@ -13,6 +13,8 @@ This replaces the simple date-based heuristic with real schedule data.
 import requests
 from datetime import datetime, timedelta
 import logging
+
+from regular_season import get_latest_season
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -121,7 +123,7 @@ def detect_season_phase():
         tuple: (phase, postseason_active, season_year)
         - phase: 'regular_season', 'postseason', or 'offseason'
         - postseason_active: boolean
-        - season_year: int (current MLB season year)
+        - season_year: int (latest season with completed games)
     """
     now = datetime.now()
     current_year = now.year
@@ -134,7 +136,10 @@ def detect_season_phase():
     regular_games = get_dodgers_schedule(now, regular_window, game_type=REGULAR_SEASON_GAME_TYPES)
     logging.info(f"Found {len(regular_games)} regular season games in next {REGULAR_SEASON_LOOKAHEAD_DAYS} days")
 
-    if regular_games and has_active_or_upcoming_games(regular_games):
+    # Scheduled games alone don't start the season: they stay listed during a work
+    # stoppage, and the regular season scripts need at least one completed game.
+    latest_season = get_latest_season()
+    if latest_season == current_year and regular_games and has_active_or_upcoming_games(regular_games):
         logging.info("✅ Phase detected: REGULAR_SEASON (active or upcoming regular season games)")
         return ("regular_season", False, current_year)
 
@@ -151,16 +156,10 @@ def detect_season_phase():
         return ("postseason", True, current_year)
 
     # No upcoming games = offseason
-    logging.info("✅ Phase detected: OFFSEASON (no upcoming games in next 7 days)")
+    logging.info("✅ Phase detected: OFFSEASON (no upcoming games or season not started)")
     
-    # In offseason, determine which year's season we're in
-    # If before March, we're still in previous year's offseason
-    if now.month < 3:
-        season_year = current_year - 1
-    else:
-        season_year = current_year
-    
-    return ("offseason", False, season_year)
+    return ("offseason", False, latest_season)
+
 def get_postseason_series_status():
     """
     Get detailed postseason series status if in postseason

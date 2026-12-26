@@ -12,10 +12,11 @@
 import os
 import boto3
 import logging
-import datetime
 import pandas as pd
 import geopandas as gpd
 from io import BytesIO
+
+from regular_season import get_latest_season
 
 # Set up basic configuration for logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -48,8 +49,6 @@ data_dir = os.path.join(base_dir, 'data', 'standings')
 os.makedirs(data_dir, exist_ok=True)
 
 profile_name = os.environ.get("AWS_PERSONAL_PROFILE")
-today = datetime.date.today()
-year = today.year
 
 """
 FETCH: MLB ATTENDANCE
@@ -57,7 +56,8 @@ FETCH: MLB ATTENDANCE
 
 src_dfs = []
 
-year = pd.to_datetime("now").strftime("%Y")
+# Baseball Reference has no page for a season that hasn't started
+year = get_latest_season()
 
 leagues = ['AL', 'NL']
 for league in leagues:
