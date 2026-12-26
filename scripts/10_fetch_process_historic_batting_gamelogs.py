@@ -16,6 +16,8 @@ from datetime import datetime
 from typing import Optional
 from io import BytesIO
 
+from regular_season import filter_regular_season
+
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 DODGERS_TEAM_ID = 119
@@ -108,19 +110,9 @@ def build_batting_gamelogs(season: int) -> pd.DataFrame:
     logging.info(f"Loading boxscores for {season}")
     boxes_df = load_boxscores()
     
-    # Filter for current season and final games
+    # Completed regular season games only (no postseason or spring exhibitions)
     boxes_df['date'] = pd.to_datetime(boxes_df['date'])
-    boxes_df = boxes_df[
-        (boxes_df['date'].dt.year == season) & 
-        (boxes_df['is_final'] == True)
-    ].sort_values('date').reset_index(drop=True)
-    
-    # Exclude spring training
-    march_angels = (
-        (boxes_df['date'].dt.month == 3) & 
-        (boxes_df['opponent_name'].str.contains("Angels", na=False))
-    )
-    boxes_df = boxes_df[~march_angels]
+    boxes_df = filter_regular_season(boxes_df, season)
     
     logging.info(f"Fetching batting stats for {len(boxes_df)} games")
     
@@ -212,8 +204,8 @@ def main():
     current_season = datetime.now().year
     profile = os.environ.get("AWS_PROFILE", "haekeo" if os.environ.get("GITHUB_ACTIONS") != "true" else None)
     
-    # Build 2025 and 2026 seasons
-    seasons_to_build = [2025, current_season]
+    # Build every season after the 1958-2024 archive ends
+    seasons_to_build = list(range(2025, current_season + 1))
     all_new_data = []
     
     logging.info(f"Will build gamelogs for seasons: {seasons_to_build}")
@@ -231,7 +223,7 @@ def main():
         logging.error("No data generated for any season")
         return
     
-    # Combine 2025 + 2026
+    # Combine seasons since 2025
     df_recent = pd.concat(all_new_data, ignore_index=True)
     
     # Save current season files
