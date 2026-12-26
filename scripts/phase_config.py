@@ -35,8 +35,6 @@ PHASE_CONFIG = {
             "scripts/18_generate_projection.py",
             # News for homepage ticker (no-op for tweet; JSON saved by default)
             "scripts/24_fetch_news.py",
-            # Prediction markets (Kalshi odds)
-            "scripts/31_fetch_kalshi_markets.py",
             # Summary aggregates
             "scripts/07_create_toplines_summary.py",
         ],
@@ -54,8 +52,6 @@ PHASE_CONFIG = {
             "scripts/26_post_transactions.py",
             # News for homepage ticker
             "scripts/24_fetch_news.py",
-            # Prediction markets (Kalshi odds)
-            "scripts/31_fetch_kalshi_markets.py",
             # Finalize regular season datasets: the last games are played after the
             # phase flips, so these must run here or the season ends a game short.
             "scripts/02_update_boxscores_archive.py",
@@ -87,8 +83,6 @@ PHASE_CONFIG = {
             # Final standings must keep regenerating: _data/ is gitignored, so the
             # Jekyll build only sees this file if the script runs that same run.
             "scripts/00_fetch_league_standings.py",
-            # Prediction markets (Kalshi odds; WS futures trade in offseason)
-            "scripts/31_fetch_kalshi_markets.py",
             # Occasional historical data refresh
             "scripts/08_fetch_process_season_outcomes.py",
             "scripts/32_build_rolling_win_pct.py",
