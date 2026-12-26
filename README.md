@@ -103,7 +103,7 @@ The repository includes numerous Python scripts that perform the following daily
 - **xwOBA rolling windows:** `scripts/15_fetch_xwoba.py` - Baseball Savant
 - **Shohei Ohtani season data:** `scripts/16_fetch_shohei.py` - MLB BDFed API
 - **Win projection model:** `scripts/18_generate_projection.py` - Derived from standings
-- **Roster:** `scripts/19_fetch_roster.py` - MLB Stats API
+- **Roster:** `scripts/19_fetch_roster.py` - MLB.com 40-man roster and roster moves
 - **Game pitch-by-pitch:** `scripts/20_fetch_game_pitches.py` - Baseball Savant
 - **Pitch summaries (umpire scorecards):** `scripts/21_summarize_pitch_data.py` - Baseball Savant
 - **ABS challenges:** `scripts/30_fetch_abs_challenges.py` - MLB Stats API
@@ -114,15 +114,15 @@ The repository includes numerous Python scripts that perform the following daily
 - **Roster updates:** `scripts/19_fetch_roster.py`
 - **Transactions:** `scripts/26_post_transactions.py`
 
-**Offseason scripts (run weekly):**
+**Full offseason pipeline (manual or when fetch detects offseason):**
 
 - **Team post-season history:** `scripts/08_fetch_process_season_outcomes.py` - Baseball Reference archives
 - **Past/present team batting performance:** `scripts/10_fetch_process_historic_batting_gamelogs.py` - MLB Stats API (current), BR archives (historical)
 - **Team attendance (all teams):** `scripts/11_fetch_process_attendance.py` - Baseball Reference
 - **Past/present team pitching performance:** `scripts/12_fetch_process_historic_pitching_gamelogs.py` - MLB Stats API (current), BR archives (historical)
-- **Roster:** `scripts/19_fetch_roster.py` - MLB Stats API
-- **Transactions:** `scripts/26_post_transactions.py` - MLB Stats API
-- **News:** `scripts/24_fetch_news.py` - RSS feeds
+- **Roster:** `scripts/19_fetch_roster.py` - MLB.com 40-man roster and roster moves
+- **Transaction posting:** `scripts/26_post_transactions.py` reads the S3 archive
+- **News:** `scripts/24_fetch_news.py` - publisher websites
   
 Separate tweet/automation scripts are documented in the sections below (lineups, daily summaries, news, etc.).
 ### What they do:
@@ -167,6 +167,23 @@ The processed datasets are uploaded to an AWS S3 bucket and tracked via a centra
 
 **Current manifest (central data registry):**
 - [JSON](https://stilesdata.com/dodgers/data/manifest.json)
+
+### Year-round team feeds
+
+Find each ID in the manifest’s `datasets` array and fetch its `url`. Use the entry’s
+`last_updated` for the S3 upload time. A refresh can return unchanged stories or moves.
+
+| ID | JSON |
+| --- | --- |
+| `roster_current` | Array of 40-man roster entries |
+| `transactions_current` | Up to 100 moves, newest first, with `date`, `transaction` and nullable `players` |
+| `transactions_archive` | All retained moves in the same format |
+| `latest_news` | `fetched_at` and up to three `articles` with `source`, `title` and `url` |
+
+The main fetch runs March through October. November through February,
+`team_feeds.yml` refreshes these feeds at 00:35, 15:35, 18:35 and 21:35 UTC.
+It preserves other dataset entries and skips site deployment and tweeting.
+Run **Offseason team feeds** manually to refresh just these feeds in any month.
 
 The manifest provides:
 - Current season phase (regular_season, postseason, offseason)
