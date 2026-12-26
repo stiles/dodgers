@@ -89,6 +89,9 @@ PHASE_CONFIG = {
             "scripts/10_fetch_process_historic_batting_gamelogs.py",
             "scripts/11_fetch_process_attendance.py",
             "scripts/12_fetch_process_historic_pitching_gamelogs.py",
+            # League ranks for the summary cards; data/ isn't committed, so this must
+            # run before the summary script in the same run.
+            "scripts/03_scrape_league_ranks.py",
             # Writes _data/season_summary_latest.json; the page summary is blank without it.
             "scripts/07_create_toplines_summary.py",
         ],
