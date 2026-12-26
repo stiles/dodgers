@@ -3,6 +3,12 @@ import { fetchDataset, getDatasetUrl } from './manifest_loader.js';
 
 const END_LABEL_CUTOFF_GAME = 130;
 
+// Most recent season in data grouped by year. The calendar year has no games
+// between Jan. 1 and opening day, so the last season stays highlighted until then.
+function getLatestSeason(groupedByYear) {
+  return d3.max(groupedByYear.keys(), (year) => Number(year)).toString();
+}
+
 // Games back line chart
 
 async function fetchData() {
@@ -19,8 +25,7 @@ async function fetchData() {
 }
 
 function renderChart(data) {
-  // Dynamically get the current year as a string to match Map keys
-  const currentYear = new Date().getFullYear().toString();
+  const currentYear = getLatestSeason(data);
   const isMobile = window.innerWidth <= 767; // Example breakpoint for mobile devices
   const margin = isMobile 
     ? { top: 30, right: 20, bottom: 70, left: 70 }  // Smaller margins for mobile
@@ -781,7 +786,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function populateYearSelect(years) {
       const yearSelect = document.getElementById('year-select');
-      const currentYear = new Date().getFullYear().toString(); // Get the current year as a string
+      const currentYear = getLatestSeason(groupedByYear);
       years
           .filter(year => year !== currentYear) // Exclude the current year
           .forEach(year => {
@@ -798,7 +803,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function drawLines(svg, data) {
-    const currentYear = new Date().getFullYear().toString();
+    const currentYear = getLatestSeason(data);
   
     // Create the line generator with fallback conversion for wins and gm.
     const line = d3.line()
@@ -1010,7 +1015,7 @@ document.addEventListener('DOMContentLoaded', function() {
       drawLines(svg, data);
 
       // Add "Past" annotation (after lines so it appears on top)
-      const currentYear = new Date().getFullYear();
+      const currentYear = getLatestSeason(data);
       svg.append('text')
           .attr('x', xScale(100))
           .attr('y', yScale(40))
@@ -1130,8 +1135,9 @@ document.addEventListener('DOMContentLoaded', function() {
           .y((d) => yScale(d[config.dataField]))
           .curve(d3.curveMonotoneX);
     
+        const currentYear = getLatestSeason(data);
         const allLinesExceptCurrentYear = Array.from(data.entries()).filter(
-          (d) => d[0] !== new Date().getFullYear()
+          (d) => d[0] !== currentYear
         );
         svg
           .selectAll('.line')
@@ -1146,7 +1152,6 @@ document.addEventListener('DOMContentLoaded', function() {
           .style('stroke', '#ccc')
           .style('stroke-width', 0.5);
     
-        const currentYear = new Date().getFullYear().toString();
         const lineCurrentYear = Array.from(data.entries()).filter((d) => d[0] === currentYear);
         if (lineCurrentYear.length > 0) {
           svg
@@ -1327,8 +1332,9 @@ document.addEventListener('DOMContentLoaded', function() {
       .y((d) => yScale(d[config.dataField]))
       .curve(d3.curveMonotoneX);
 
+    const currentYear = getLatestSeason(data);
     const allLinesExceptCurrentYear = Array.from(data.entries()).filter(
-      (d) => d[0] !== new Date().getFullYear()
+      (d) => d[0] !== currentYear
     );
     svg
       .selectAll('.line')
@@ -1341,7 +1347,6 @@ document.addEventListener('DOMContentLoaded', function() {
       .style('stroke', '#ccc')
       .style('stroke-width', 0.5);
 
-    const currentYear = new Date().getFullYear().toString();
     const lineCurrentYear = Array.from(data.entries()).filter((d) => d[0] === currentYear);
     if (lineCurrentYear.length > 0) {
       svg
@@ -1511,8 +1516,9 @@ document.addEventListener('DOMContentLoaded', function() {
       .curve(d3.curveMonotoneX); // Smooth the line
 
     // Draw all lines except the current year first
+    const currentYear = getLatestSeason(data);
     const allLinesExceptCurrentYear = Array.from(data.entries()).filter(
-      (d) => d[0] !== new Date().getFullYear()
+      (d) => d[0] !== currentYear
     );
 
     svg
@@ -1526,7 +1532,6 @@ document.addEventListener('DOMContentLoaded', function() {
       .style('stroke', '#ccc')
       .style('stroke-width', 0.5);
 
-    const currentYear = new Date().getFullYear().toString();
     const lineCurrentYear = data.get(currentYear);
 
     if (lineCurrentYear) {
